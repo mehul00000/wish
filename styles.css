@@ -1070,10 +1070,27 @@ body.admin-mode .sound-toggle {
   color: #fff;
 }
 
-.admin-subtitle {
-  color: #94a3b8;
-  font-size: 0.9rem;
+.backend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
   margin-top: 4px;
+}
+
+.backend-live {
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: #86efac;
+}
+
+.backend-local {
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fde68a;
 }
 
 .admin-header-actions {

@@ -96,10 +96,32 @@ Here's to another year of u being u.
     selectedDay: "",
     selectedMonth: "",
     selectedYear: "",
-    // Admin filter
+    // Admin filter & live cache
     adminFilter: "all",
-    adminSearch: ""
+    adminSearch: "",
+    remoteLogs: null
   };
+
+  let unsubscribeVisitors = null;
+  let unsubscribeEnvelope = null;
+
+  function getFirebase() {
+    return window.NY_FIREBASE && window.NY_FIREBASE.enabled ? window.NY_FIREBASE : null;
+  }
+
+  function updateBackendStatusPill() {
+    const pill = $("backend-status-pill");
+    if (!pill) return;
+    if (getFirebase()) {
+      pill.textContent = "🟢 Firebase Firestore Connected (Live cross-device sync)";
+      pill.classList.remove("backend-local");
+      pill.classList.add("backend-live");
+    } else {
+      pill.textContent = "🟡 Local Mode — add Firebase keys in firebase-config.js";
+      pill.classList.remove("backend-live");
+      pill.classList.add("backend-local");
+    }
+  }
 
   // DOM helpers
   const $ = (id) => document.getElementById(id);
@@ -386,19 +408,30 @@ Here's to another year of u being u.
     logs.unshift(entry);
     saveLogs(logs);
     state.sessionId = id;
+
+    const fb = getFirebase();
+    if (fb) {
+      fb.createVisitor(entry).catch((err) => console.error("Firebase createVisitor error:", err));
+    }
   }
 
   function updateSessionLog(patch) {
     if (!state.sessionId) return;
     const logs = loadLogs();
     const idx = logs.findIndex((item) => item.id === state.sessionId);
-    if (idx === -1) return;
-    logs[idx] = {
-      ...logs[idx],
-      ...patch,
-      updatedAt: new Date().toISOString()
-    };
-    saveLogs(logs);
+    if (idx !== -1) {
+      logs[idx] = {
+        ...logs[idx],
+        ...patch,
+        updatedAt: new Date().toISOString()
+      };
+      saveLogs(logs);
+    }
+
+    const fb = getFirebase();
+    if (fb) {
+      fb.updateVisitor(state.sessionId, patch).catch((err) => console.error("Firebase updateVisitor error:", err));
+    }
   }
 
   // ==================== NAVIGATION ====================
@@ -863,7 +896,8 @@ Here's to another year of u being u.
     }, 2400);
   }
 
-  function syncEnvelopeEditorLive() {
+  let envelopeSyncTimer = null;
+  function syncEnvelopeEditorLive(immediate = false) {
     const cfg = {
       eyebrow: $("env-edit-eyebrow").value.trim() || DEFAULT_ENVELOPE.eyebrow,
       body: $("env-edit-body").value || DEFAULT_ENVELOPE.body,
@@ -871,22 +905,47 @@ Here's to another year of u being u.
     };
     saveEnvelopeConfig(cfg);
     applyEnvelopeContent(state.currentUserName || "friend");
+
+    const fb = getFirebase();
+    if (fb) {
+      clearTimeout(envelopeSyncTimer);
+      const push = () => {
+        fb.saveEnvelope(cfg).catch((err) => console.error("Firebase saveEnvelope error:", err));
+      };
+      if (immediate) {
+        push();
+      } else {
+        envelopeSyncTimer = setTimeout(push, 400);
+      }
+    }
   }
 
   ["env-edit-eyebrow", "env-edit-body", "env-edit-sign"].forEach((id) => {
     const el = $(id);
     if (el) {
       el.addEventListener("input", () => {
-        syncEnvelopeEditorLive();
+        syncEnvelopeEditorLive(false);
         showEditorStatus("Updated live ✓");
       });
     }
   });
 
   $("env-edit-save-btn").addEventListener("click", () => {
-    syncEnvelopeEditorLive();
+    syncEnvelopeEditorLive(true);
     playSuccessChord();
-    showEditorStatus("Saved ✓");
+    showEditorStatus(getFirebase() ? "Saved to Firebase ✓" : "Saved ✓");
+  });
+
+  $("env-edit-reset-btn").addEventListener("click", () => {
+    localStorage.removeItem(ENVELOPE_KEY);
+    populateEnvelopeEditor();
+    applyEnvelopeContent(state.currentUserName || "friend");
+    const fb = getFirebase();
+    if (fb) {
+      fb.resetEnvelope(DEFAULT_ENVELOPE).catch((err) => console.error("Firebase resetEnvelope error:", err));
+    }
+    playPopSound();
+    showEditorStatus("Reset to default");
   });
 
   // Sync envelope text & visitor logs in real time across open tabs
@@ -902,16 +961,16 @@ Here's to another year of u being u.
     }
   });
 
-  $("env-edit-reset-btn").addEventListener("click", () => {
-    localStorage.removeItem(ENVELOPE_KEY);
-    populateEnvelopeEditor();
-    applyEnvelopeContent(state.currentUserName || "friend");
-    playPopSound();
-    showEditorStatus("Reset to default");
-  });
+  function getActiveLogs() {
+    if (getFirebase() && Array.isArray(state.remoteLogs)) {
+      return state.remoteLogs;
+    }
+    return loadLogs();
+  }
 
   function renderAdminDashboard() {
-    const logs = loadLogs();
+    updateBackendStatusPill();
+    const logs = getActiveLogs();
 
     // Update KPI stats
     $("stat-total").textContent = String(logs.length);
@@ -969,11 +1028,22 @@ Here's to another year of u being u.
       .join("");
 
     tbody.querySelectorAll(".row-delete-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-delete-id");
         if (!id) return;
+        const fb = getFirebase();
+        if (fb) {
+          try {
+            await fb.deleteVisitor(id);
+          } catch (err) {
+            console.error("Firebase deleteVisitor error:", err);
+          }
+        }
         const nextLogs = loadLogs().filter((entry) => entry.id !== id);
         saveLogs(nextLogs);
+        if (Array.isArray(state.remoteLogs)) {
+          state.remoteLogs = state.remoteLogs.filter((entry) => entry.id !== id);
+        }
         playPopSound();
         renderAdminDashboard();
       });
@@ -1000,15 +1070,26 @@ Here's to another year of u being u.
     nameInput.focus();
   });
 
-  $("admin-clear-btn").addEventListener("click", () => {
-    if (confirm("Clear all saved visitor logs from this browser?")) {
+  $("admin-clear-btn").addEventListener("click", async () => {
+    if (confirm("Clear all saved visitor logs?")) {
+      const fb = getFirebase();
+      if (fb) {
+        try {
+          await fb.clearAllVisitors();
+        } catch (err) {
+          console.error("Firebase clearAllVisitors error:", err);
+        }
+      }
       localStorage.removeItem(STORAGE_KEY);
+      if (Array.isArray(state.remoteLogs)) {
+        state.remoteLogs = [];
+      }
       renderAdminDashboard();
     }
   });
 
   $("admin-export-btn").addEventListener("click", () => {
-    const logs = loadLogs();
+    const logs = getActiveLogs();
     if (!logs.length) {
       alert("No visitor records to export yet.");
       return;
@@ -1034,7 +1115,51 @@ Here's to another year of u being u.
     URL.revokeObjectURL(url);
   });
 
+  function attachFirebaseListeners() {
+    const fb = getFirebase();
+    updateBackendStatusPill();
+    if (!fb) return;
+
+    if (unsubscribeVisitors) unsubscribeVisitors();
+    unsubscribeVisitors = fb.subscribeVisitors((rows) => {
+      state.remoteLogs = rows;
+      if (views.admin.classList.contains("active")) {
+        renderAdminDashboard();
+      }
+    });
+
+    if (unsubscribeEnvelope) unsubscribeEnvelope();
+    unsubscribeEnvelope = fb.subscribeEnvelope((remoteCfg) => {
+      if (!remoteCfg || typeof remoteCfg !== "object") return;
+      const merged = {
+        eyebrow: typeof remoteCfg.eyebrow === "string" && remoteCfg.eyebrow.trim() ? remoteCfg.eyebrow : DEFAULT_ENVELOPE.eyebrow,
+        body: typeof remoteCfg.body === "string" ? remoteCfg.body : DEFAULT_ENVELOPE.body,
+        sign: typeof remoteCfg.sign === "string" && remoteCfg.sign.trim() ? remoteCfg.sign : DEFAULT_ENVELOPE.sign
+      };
+      saveEnvelopeConfig(merged);
+      applyEnvelopeContent(state.currentUserName || "friend");
+      if (views.admin.classList.contains("active")) {
+        const activeId = document.activeElement ? document.activeElement.id : "";
+        if (!["env-edit-eyebrow", "env-edit-body", "env-edit-sign"].includes(activeId)) {
+          populateEnvelopeEditor();
+        }
+      }
+    });
+  }
+
+  window.addEventListener("ny-firebase-ready", (e) => {
+    if (e.detail && e.detail.enabled) {
+      attachFirebaseListeners();
+    } else {
+      updateBackendStatusPill();
+    }
+  });
+
   // Init
   initDateSelectors();
   applyEnvelopeContent("friend");
+  updateBackendStatusPill();
+  if (getFirebase()) {
+    attachFirebaseListeners();
+  }
 })();
