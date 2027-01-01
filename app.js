@@ -2,10 +2,68 @@
   "use strict";
 
   const STORAGE_KEY = "ny2027_visitor_logs_v1";
-  const ENVELOPE_KEY = "ny2027_envelope_config_v1";
+  const ENVELOPE_KEY = "ny2027_envelope_config_v2";
   const DEFAULT_ENVELOPE = {
     eyebrow: "Happy New Year 2027 🎉",
-    body: "Dear {name},\n\nWishing you a year full of smiles, peace, and unforgettable memories! ✨",
+    body: `Happiesttttt New Yearrrrr khatarnak bauniiiiii 🌷
+
+May this year bring u immense happiness, love and all the good things u deserve.
+May God bless u with all the health .
+
+May all ur wishes come true (good ones, not the dirty ones)
+
+Wish u get everything u want this year and in ur life.
+All success, all prosperity, all money, all bade bade gifts😭....
+
+Uk u r genuinely really sweet.
+U might think too much, actually u do think way faaltu ka, but as much as ik about u, or got to know about u, u r a good person, a kind one, who likes to take care of her loved ones.
+
+Sweet si h tu (dumb meethi nhi 😭)
+And I wish tu aisi hi rhe.
+Maana tune bohot kaand kr rakhe h aur abhi aur bhi kregi 😆, but chill kr, new year h, naye kaand honge, naye kisse honge, aur hopefully kam problems hongi 😂
+
+Aur jitna enjoy tune ab tk life ko kiya h utna hi tu aage bhi kre.
+Iss saal thodi bakchodi kam krio.., yha lg gyi, yha gir gyi, yha kuch aur kr liya, buddhu si 😭
+
+And u can always come to me whenever u need me or someone, like u need some time, some gyan, some help, some peace, sb milega, atleast I'll try.
+
+Why ......coz u deserve it.
+Yup u do.
+
+And bauniiiiii, rona dhona mt krio. and u can always get a hug from me and a shoulder to cry on (bass naak mt puch diyo).
+But yes, u need not think twice about whether u can be who u r or not, u can be whoever u wanna be, around me at least.
+
+Aur iss saal jldi mil le bauniiiiii.
+Bohot kuch krna h.
+Bohot saari bakchodi, bohot saari baatein, bohot saari memories banani h.(Ofc terko hi first step lena padega cuz me tu fattu hu 😭🥀)
+
+And stay happy always.
+Not just this year, but always.
+May this year be kinder to u, may u laugh a little louder, stress a little lesser, overthink a little less (ik impossible h), and enjoy every little thing.
+
+Once again,
+
+Haaappppppppppppppyyyyyyyyy
+Neeeeewwwwwww
+Yeeeeaaaarrrrrr
+Khaaaatttaaaarrrrnnnaaaakkk
+Baaauuuunnniiiiiii 🌷
+
+And yes, u look good, so stop doubting urself, overthink km kr aur khud ko thoda credit diya kr.
+
+And, I wud love ur voice notes so bhej diya kr 😋 
+
+And and and,
+
+May u
+Eat a lot of new good no no greattt food this year.
+Explore new places, do stupid things, laugh at the dumbest jokes and make memories u'll randomly remember and laugh about later.
+
+Hehe.
+
+Here's to another year of u being u.
+
+🌷`,
     sign: "— With lots of good vibes ✨"
   };
   const MONTHS = [
