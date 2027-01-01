@@ -1,14 +1,204 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Security Note:
+    //   This project is a pure static frontend with NO Firebase Auth
+    //   configured. Public read/write/delete access is explicitly
+    //   allowed on `visitors/{docId}` and read/create/update on
+    //   `config/envelope` to keep the visitor flow and client-side
+    //   Mehul Dashboard working. Rules enforce strict schema
+    //   whitelisting, CEL type safety, size limits, immutable fields,
+    //   and basic value validation to mitigate data corruption, schema
+    //   pollution, and resource-exhaustion (1MB payload) attacks.
+    //   To restrict dashboard access and visitor deletions, configure
+    //   Firebase Authentication before broadly sharing this app.
+    //
+    // Collection: visitors
+    // Document ID: {docId} (matches `id` field, e.g. s_<ms>_<rand>)
+    // Fields:
+    //   - id: string (required, immutable, matches docId, 1..80 chars)
+    //   - name: string (required, immutable, 1..100 chars)
+    //   - envelopeOpened: bool (required, cannot revert true -> false)
+    //   - envelopeOpenedAt: string (ISO 8601) or null (required)
+    //   - noClicks: int (required, 0..1000, non-decreasing on update)
+    //   - saidYes: bool (required, cannot revert true -> false)
+    //   - chosenDate: string (required, 0..50 chars)
+    //   - chosenDay: string (required, "" or "1".."31")
+    //   - chosenMonth: string (required, "" or full English month name)
+    //   - chosenYear: string (required, "" or "2020".."2099")
+    //   - createdAt: string (required, immutable, ISO 8601 timestamp)
+    //   - updatedAt: string (required, ISO 8601 timestamp)
+    //
+    // Document: config/envelope
+    // Fields:
+    //   - eyebrow: string (required, 1..200 chars)
+    //   - body: string (required, 1..50000 chars)
+    //   - sign: string (required, 1..200 chars)
+    //   - updatedAt: string (required, ISO 8601 timestamp)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStringWithLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validates ISO 8601 UTC format produced by Date.prototype.toISOString()
+    // Note: Validates format only, not calendar logic (e.g. Feb 31).
+    function isValidISODateString(val) {
+      return val is string &&
+             val.size() >= 20 &&
+             val.size() <= 40 &&
+             val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$");
+    }
+
+    function isValidDocId(docId) {
+      return docId is string &&
+             docId.size() >= 1 &&
+             docId.size() <= 80 &&
+             docId.matches("^[A-Za-z0-9_-]+$");
+    }
+
+    function isValidMonth(month) {
+      return month is string &&
+             month in [
+               "", "January", "February", "March", "April", "May", "June",
+               "July", "August", "September", "October", "November", "December"
+             ];
+    }
+
+    function isValidDay(day) {
+      return day is string &&
+             (day == "" || day.matches("^([1-9]|[12][0-9]|3[01])$"));
+    }
+
+    function isValidYear(year) {
+      return year is string &&
+             (year == "" || year.matches("^20[2-9][0-9]$"));
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update)
+    // ===============================================================
+
+    function isValidVisitor(data, docId) {
+      let allowedFields = [
+        'id',
+        'name',
+        'envelopeOpened',
+        'envelopeOpenedAt',
+        'noClicks',
+        'saidYes',
+        'chosenDate',
+        'chosenDay',
+        'chosenMonth',
+        'chosenYear',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             isValidDocId(docId) &&
+             data.id is string &&
+             data.id == docId &&
+             isStringWithLength(data.name, 1, 100) &&
+             data.envelopeOpened is bool &&
+             (data.envelopeOpenedAt == null || isValidISODateString(data.envelopeOpenedAt)) &&
+             data.noClicks is int &&
+             data.noClicks >= 0 &&
+             data.noClicks <= 1000 &&
+             data.saidYes is bool &&
+             isStringWithLength(data.chosenDate, 0, 50) &&
+             isValidDay(data.chosenDay) &&
+             isValidMonth(data.chosenMonth) &&
+             isValidYear(data.chosenYear) &&
+             isValidISODateString(data.createdAt) &&
+             isValidISODateString(data.updatedAt);
+    }
+
+    function isValidVisitorUpdatePatch() {
+      let mutableFields = [
+        'envelopeOpened',
+        'envelopeOpenedAt',
+        'noClicks',
+        'saidYes',
+        'chosenDate',
+        'chosenDay',
+        'chosenMonth',
+        'chosenYear',
+        'updatedAt'
+      ];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(mutableFields) &&
+             areImmutableFieldsUnchanged(['id', 'name', 'createdAt']) &&
+             request.resource.data.noClicks >= resource.data.noClicks &&
+             (!resource.data.envelopeOpened || request.resource.data.envelopeOpened) &&
+             (!resource.data.saidYes || request.resource.data.saidYes);
+    }
+
+    function isValidEnvelope(data) {
+      let allowedFields = ['eyebrow', 'body', 'sign', 'updatedAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             isStringWithLength(data.eyebrow, 1, 200) &&
+             isStringWithLength(data.body, 1, 50000) &&
+             isStringWithLength(data.sign, 1, 200) &&
+             isValidISODateString(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection & Document Rules
+    // ===============================================================
+
     // Visitor responses collection
+    // Public access is required because the static app has no Firebase Auth.
     match /visitors/{docId} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+
+      allow create: if isValidVisitor(request.resource.data, docId) &&
+                       request.resource.data.envelopeOpened == false &&
+                       request.resource.data.envelopeOpenedAt == null &&
+                       request.resource.data.noClicks == 0 &&
+                       request.resource.data.saidYes == false;
+
+      allow update: if isValidVisitor(request.resource.data, docId) &&
+                       isValidVisitorUpdatePatch();
+
+      allow delete: if true;
     }
 
     // Shared envelope letter configuration
+    // Anyone can read; Mehul's client-side dashboard writes/resets via setDoc.
+    // Delete is denied because the app never deletes this document.
     match /config/envelope {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if isValidEnvelope(request.resource.data);
+      allow update: if isValidEnvelope(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
