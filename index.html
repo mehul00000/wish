@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Happy New Year 2027 ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Animated Background Image Layer -->
+  <div class="bg-image-layer" aria-hidden="true"></div>
+  <div class="bg-overlay" aria-hidden="true"></div>
+
+  <!-- Fullscreen confetti canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating subtle New Year ambient sparkles -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <span class="sparkle s1">✦</span>
+    <span class="sparkle s2">✧</span>
+    <span class="sparkle s3">✦</span>
+    <span class="sparkle s4">✨</span>
+    <span class="sparkle s5">✧</span>
+    <span class="sparkle s6">✦</span>
+    <span class="sparkle s7">✨</span>
+    <span class="sparkle s8">✧</span>
+  </div>
+
+  <!-- Sound toggle (subtle top-right pill) -->
+  <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Toggle sound effects" title="Toggle sound">
+    🔊
+  </button>
+
+  <main id="app-shell" class="app-shell">
+    <!-- ==================== PAGE 1: WELCOME ==================== -->
+    <section id="view-welcome" class="view active" aria-labelledby="welcome-title">
+      <div class="card card-welcome">
+        <div class="badge-pill">✨ Happy New Year 2027 ✨</div>
+
+        <div class="cat-frame cat-welcome-frame">
+          <img src="assets/cat-welcome.jpg" alt="Cute excited cat wearing a New Year party hat" class="cat-img cat-bob" />
+        </div>
+
+        <h1 id="welcome-title" class="hero-title">Welcome</h1>
+        <p class="subtitle">I made a tiny New Year surprise just for you. Enter your name to unwrap it.</p>
+
+        <form id="name-form" class="name-form" autocomplete="off">
+          <div class="input-group">
+            <input
+              id="name-input"
+              type="text"
+              placeholder="Write your name here..."
+              maxlength="40"
+              aria-label="Your name"
+              required
+              autofocus
+            />
+            <button type="submit" class="btn btn-primary btn-enter">
+              Enter <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p id="name-error" class="field-error" role="alert" hidden>Please enter your name first 😊</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: ENVELOPE ==================== -->
+    <section id="view-envelope" class="view" aria-labelledby="envelope-title">
+      <div class="card card-envelope">
+        <div class="step-dots" aria-label="Step 1 of 3">
+          <span class="dot active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+
+        <h2 id="envelope-title" class="section-title">Hey <span id="user-name-display">there</span>! 💌</h2>
+        <p id="envelope-instruction" class="challenge-pill">
+          Tap the envelope <strong>10 times fast</strong> under <strong>2 seconds</strong> to open it!
+        </p>
+
+        <!-- Progress bar & live tap counter -->
+        <div class="tap-hud" id="tap-hud">
+          <div class="tap-stats">
+            <span class="tap-count"><strong id="tap-count">0</strong> / 10 taps</span>
+            <span class="tap-timer"><strong id="tap-timer">2.0s</strong></span>
+          </div>
+          <div class="timer-track">
+            <div id="timer-fill" class="timer-fill"></div>
+          </div>
+        </div>
+
+        <!-- Interactive 3D Envelope -->
+        <div class="envelope-stage">
+          <button
+            id="envelope-btn"
+            class="envelope"
+            type="button"
+            aria-label="Tap envelope 10 times fast within 2 seconds to open"
+          >
+            <span class="env-back"></span>
+
+            <!-- Letter inside (slides out when opened) -->
+            <span class="env-letter" aria-live="polite">
+              <span class="letter-eyebrow" id="letter-eyebrow">Happy New Year 2027 🎉</span>
+              <!-- Default message; can also be updated live from Mehul's Dashboard -->
+              <span class="letter-body" id="letter-body">
+                Dear <span id="letter-name">friend</span>,<br /><br />
+                Wishing you a year full of smiles, peace, and unforgettable memories! ✨<br />
+                <em>(I'll give u the final message to put right here later 💌)</em>
+              </span>
+              <span class="letter-sign" id="letter-sign">— With lots of good vibes ✨</span>
+            </span>
+
+            <span class="env-front"></span>
+            <span class="env-flap"></span>
+            <span class="env-seal" aria-hidden="true">❤</span>
+          </button>
+
+          <p id="envelope-feedback" class="envelope-feedback" aria-live="polite"></p>
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" data-nav="welcome">
+            ← Back
+          </button>
+          <button type="button" id="env-next-btn" class="btn btn-primary" data-nav="ask">
+            Next →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: GHOOMNE CHALEGI? ==================== -->
+    <section id="view-ask" class="view" aria-labelledby="ask-title">
+      <div class="card card-ask" id="ask-card">
+        <div class="step-dots" aria-label="Step 2 of 3">
+          <span class="dot done"></span>
+          <span class="dot active"></span>
+          <span class="dot"></span>
+        </div>
+
+        <!-- Cat Meme Display -->
+        <div class="cat-frame cat-ask-frame" id="ask-cat-frame">
+          <div class="music-notes" id="music-notes" aria-hidden="true" hidden>
+            <span>♪</span><span>♫</span><span>♪</span><span>✨</span>
+          </div>
+          <img
+            id="ask-cat-img"
+            src="assets/cat-pleading.jpg"
+            alt="Cute pleading cat asking a question"
+            class="cat-img cat-bob"
+          />
+        </div>
+
+        <!-- Big Text (Swapped to happy message after Yes) -->
+        <h2 id="ask-title" class="ask-title">Ghoomne chalegi ?</h2>
+        <p id="ask-caption" class="ask-caption">Soch samajh ke choose karna 🥺</p>
+
+        <!-- Yes / No buttons area -->
+        <div id="choice-zone" class="choice-zone">
+          <button id="yes-btn" type="button" class="btn btn-yes">
+            Yes! 💖
+          </button>
+          <button id="no-btn" type="button" class="btn btn-no">
+            No 🙈
+          </button>
+        </div>
+
+        <!-- Date / Month / Year picker (shown after clicking Yes) -->
+        <div id="date-section" class="date-section" hidden>
+          <div class="date-grid">
+            <div class="select-wrap">
+              <label for="select-day">Date</label>
+              <select id="select-day" aria-label="Choose day">
+                <option value="">Day</option>
+              </select>
+            </div>
+            <div class="select-wrap">
+              <label for="select-month">Month</label>
+              <select id="select-month" aria-label="Choose month">
+                <option value="">Month</option>
+              </select>
+            </div>
+            <div class="select-wrap">
+              <label for="select-year">Year</label>
+              <select id="select-year" aria-label="Choose year">
+                <option value="">Year</option>
+              </select>
+            </div>
+          </div>
+          <p id="date-validation-msg" class="date-validation-msg">
+            Please choose a valid Date, Month &amp; Year to continue.
+          </p>
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" data-nav="envelope">
+            ← Back
+          </button>
+          <button type="button" id="ask-next-btn" class="btn btn-primary" disabled>
+            Next →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: FINAL CONFIRMATION ==================== -->
+    <section id="view-final" class="view" aria-labelledby="final-title">
+      <div class="card card-final">
+        <div class="step-dots" aria-label="Step 3 of 3">
+          <span class="dot done"></span>
+          <span class="dot done"></span>
+          <span class="dot active"></span>
+        </div>
+
+        <div class="cat-frame cat-final-frame">
+          <div class="music-notes" aria-hidden="true">
+            <span>🎉</span><span>♪</span><span>💖</span><span>♫</span>
+          </div>
+          <img
+            src="assets/cat-happy-dance.jpg"
+            alt="Happy dancing cat celebrating"
+            class="cat-img cat-happy-dance"
+          />
+        </div>
+
+        <h2 id="final-title" class="final-title">
+          milte h fir <span id="final-date-display" class="final-date-highlight"></span>
+        </h2>
+        <p id="final-sub" class="subtitle">Happy New Year 2027, <span id="final-name-display">friend</span>! Can't wait 🎉</p>
+
+        <div class="nav-row final-actions">
+          <button type="button" class="btn btn-secondary" data-nav="ask">
+            ← Back
+          </button>
+          <button type="button" id="replay-confetti-btn" class="btn btn-accent">
+            🎉 Pop Confetti
+          </button>
+          <button type="button" id="restart-btn" class="btn btn-primary">
+            Start Over
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECRET PAGE: MEHUL DASHBOARD ==================== -->
+    <section id="view-admin" class="view" aria-labelledby="admin-title">
+      <div class="admin-shell">
+        <header class="admin-header">
+          <div>
+            <span class="admin-badge">🔒 Private Owner View</span>
+            <h1 id="admin-title" class="admin-title">Mehul's Dashboard</h1>
+            <p class="admin-subtitle">Live visitor responses saved locally in this browser (no backend).</p>
+          </div>
+          <div class="admin-header-actions">
+            <button type="button" id="admin-export-btn" class="admin-btn admin-btn-ghost">Export CSV</button>
+            <button type="button" id="admin-clear-btn" class="admin-btn admin-btn-danger">Clear All</button>
+            <button type="button" id="admin-exit-btn" class="admin-btn admin-btn-primary">← Back to Site</button>
+          </div>
+        </header>
+
+        <!-- Summary Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Visitors</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Envelope Opened</span>
+            <strong id="stat-opened" class="stat-value stat-green">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Said "Yes"</span>
+            <strong id="stat-yes" class="stat-value stat-pink">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Dates Chosen</span>
+            <strong id="stat-dates" class="stat-value stat-gold">0</strong>
+          </div>
+        </div>
+
+        <!-- Envelope Letter Editor -->
+        <section class="admin-editor-card" aria-labelledby="editor-heading">
+          <div class="editor-header">
+            <div>
+              <h2 id="editor-heading" class="editor-title">💌 Envelope Letter Editor</h2>
+              <p class="editor-subtitle">Update the message shown inside the opened envelope anytime. Use <code>{name}</code> to insert the visitor's name automatically.</p>
+            </div>
+            <span id="editor-status" class="editor-status" hidden>Saved ✓</span>
+          </div>
+          <div class="editor-grid">
+            <div class="editor-field">
+              <label for="env-edit-eyebrow">Heading</label>
+              <input id="env-edit-eyebrow" type="text" placeholder="Happy New Year 2027 🎉" />
+            </div>
+            <div class="editor-field">
+              <label for="env-edit-sign">Signature</label>
+              <input id="env-edit-sign" type="text" placeholder="— With lots of good vibes ✨" />
+            </div>
+          </div>
+          <div class="editor-field editor-field-full">
+            <label for="env-edit-body">Message Body (No limit)</label>
+            <textarea id="env-edit-body" rows="6" placeholder="Write your New Year message here..."></textarea>
+          </div>
+          <div class="editor-actions">
+            <button type="button" id="env-edit-reset-btn" class="admin-btn admin-btn-ghost">Reset Default</button>
+            <button type="button" id="env-edit-save-btn" class="admin-btn admin-btn-primary">Save Envelope Text</button>
+          </div>
+        </section>
+
+        <!-- Toolbar -->
+        <div class="admin-toolbar">
+          <input
+            id="admin-search"
+            type="search"
+            class="admin-search"
+            placeholder="Search by visitor name or date..."
+            aria-label="Search visitor logs"
+          />
+          <div class="filter-pills" role="group" aria-label="Filter responses">
+            <button type="button" class="filter-pill active" data-filter="all">All</button>
+            <button type="button" class="filter-pill" data-filter="opened">Opened Envelope</button>
+            <button type="button" class="filter-pill" data-filter="yes">Said Yes</button>
+            <button type="button" class="filter-pill" data-filter="dated">Date Chosen</button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Envelope Opened?</th>
+                <th>No Clicks</th>
+                <th>Said Yes?</th>
+                <th>Chosen Date (D/M/Y)</th>
+                <th>Time &amp; Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+          <div id="admin-empty" class="admin-empty" hidden>
+            No visitor records yet. Share the link on this browser or test by entering a name other than Mehul!
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
